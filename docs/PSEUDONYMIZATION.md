@@ -1,18 +1,27 @@
 # Pseudonymization (compliance layer)
 
-All outbound reports (ntfy, any future channel) replace attacker IPv4
-addresses with stable pseudonyms: `109.160.32.136` → `ip-9f4a2c81e7b3`.
+All outbound reports (ntfy, any future channel) replace attacker IPv4 **and
+IPv6** addresses with stable pseudonyms: `109.160.32.136` → `ip-9f4a2c81e7b3`,
+`2001:db8::1` → `ip6-7d3aa91c04f2`.
 
 ## How it works
 
 ```
-pseudonym = "ip-" + HMAC_SHA256(key, "ip:" + address)[:12 hex]
+pseudonym  = "ip-"  + HMAC_SHA256(key, "ip:"  + ipv4_address)[:12 hex]
+pseudonym6 = "ip6-" + HMAC_SHA256(key, "ip6:" + ipv6_compressed)[:12 hex]
 ```
 
 - **Keyed** — without the secret key, nobody can reverse a pseudonym, even
   by brute-forcing the whole IPv4 space (unlike plain SHA256).
 - **Deterministic** — the same IP always maps to the same pseudonym, so
-  top-attacker tables and counts stay meaningful across reports.
+  top-attacker tables and counts stay meaningful across reports. IPv6
+  addresses are normalized first, so different spellings of one address
+  (`2001:DB8::1` vs `2001:db8:0:0:0:0:0:1`) share a pseudonym.
+- **IPv6-aware** — full, compressed, bracketed (`http://[2001:db8::1]/x`)
+  and IPv4-mapped (`::ffff:198.51.100.23`) forms are all covered. Candidates
+  are validated with Python's `ipaddress`, so timestamps like `11:44:06`
+  or text like `std::vector` are never mangled. Zone ids (`fe80::1%eth0`)
+  are dropped.
 - **Perimeter rule** — the key never leaves the server. Raw IPs exist only
   in `cowrie.json`.
 
@@ -57,7 +66,8 @@ for line in open("/opt/cowrie/var/log/cowrie/cowrie.json"):
         continue
     if ip and ip not in seen:
         seen.add(ip)
-        if p.pseudo_ip(ip) == target:
+        pseudo = p.pseudo_ip6(ip) if ":" in ip else p.pseudo_ip(ip)
+        if pseudo == target:
             print("MATCH:", ip)
             break
 else:
