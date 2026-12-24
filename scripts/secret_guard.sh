@@ -4,7 +4,7 @@
 # Exit 1 (block the build) on any finding.
 set -uo pipefail
 
-cd "$(git rev-parse --show-toplevel)"
+cd "$(git rev-parse --show-toplevel)" || exit 1
 FOUND=0
 
 hit() { echo "🔴 LEAK: $1" >&2; FOUND=1; }
