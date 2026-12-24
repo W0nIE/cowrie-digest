@@ -1,0 +1,3 @@
+root:x:F4keL3akedCreds!
+VALID1_PASS=R3alPassword123
+cowrie-srv04-aabbccddeeff
