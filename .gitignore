@@ -7,6 +7,7 @@ __pycache__/
 
 # NEVER commit deployed credentials (issue #7)
 07-auth-realism/userdb.txt
+07-auth-realism/test-creds.env
 
 # NEVER commit HMAC keys (issue #8)
 *.key

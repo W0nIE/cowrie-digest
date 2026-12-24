@@ -15,10 +15,10 @@ server. Goals:
 
 | Tier | Users | Password style | Who it catches |
 |------|-------|----------------|----------------|
-| Root | `root` | keyboard walks + year, leetspeak host theme, `/^[Rr]oot[!@]2026$/` | targeted SSH brute-forcers |
-| Deploy | `deploy` (uid 1000) | leetspeak role+year, `/^[Dd]eploy[#!]2026$/` | web-focused attackers, the persona's primary bait |
+| Root | `root` | keyboard walks + year, leetspeak host theme, anchored `/regex/` | targeted SSH brute-forcers |
+| Deploy | `deploy` (uid 1000) | leetspeak role+year, anchored `/regex/` | web-focused attackers, the persona's primary bait |
 | Personal | `alex` (uid 1001) | name leetspeak, season+year | manual intruders following the persona |
-| Trap | `admin` (uid 1002) | host-derived (`Manager@srv04` style), `/^[Aa]dmin2026!$/` | manual enumeration (admin is tried constantly) |
+| Trap | `admin` (uid 1002) | host-derived (`Role@hostname` style) + anchored regex | manual enumeration (admin is tried constantly) |
 
 Design rules (enforced by `test.sh`):
 
@@ -36,12 +36,18 @@ Design rules (enforced by `test.sh`):
 ## Files
 
 ```
-userdb.txt.example   # public template — customize before deploy!
-install.sh           # backup old userdb → deploy new → auth_class=UserDB → pickle admin sync → restart
-uninstall.sh         # restore newest backup userdb (+ pre-module pickle) → restart
-add_admin_user.py    # idempotent: adds admin (uid 1002) + /home/admin to fs.pickle
-test.sh              # static audit, UID sync, regex validation, live E2E, log check
+userdb.txt.example      # public template — customize before deploy!
+test-creds.env.example  # template for E2E creds (test-creds.env is server-only!)
+install.sh              # backup old userdb → deploy new → auth_class=UserDB → pickle admin sync → restart
+uninstall.sh            # restore newest backup userdb (+ pre-module pickle) → restart
+add_admin_user.py       # idempotent: adds admin (uid 1002) + /home/admin to fs.pickle
+test.sh                 # static audit, UID sync, regex sanity, live E2E, log check
 ```
+
+**SECURITY (learned the hard way, 2026-12-24):** E2E test credentials are
+read from `test-creds.env` (gitignored, server-only). Never hardcode deployed
+passwords in any committed file — an earlier revision of `test.sh` leaked
+the live set into git history and the credentials had to be rotated.
 
 ## Deploy
 
