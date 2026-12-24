@@ -56,7 +56,7 @@ python3 "${MODULE_DIR}/add_admin_user.py"
 
 # --- restart -----------------------------------------------------------------
 systemctl restart cowrie.service
-for i in $(seq 1 15); do
+for _ in $(seq 1 15); do
     if podman logs cowrie 2>&1 | tail -20 | grep -q "Ready to accept SSH connections"; then
         echo "==> cowrie restarted and accepting connections"
         break

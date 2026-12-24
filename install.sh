@@ -27,7 +27,7 @@ fi
 echo "==> installing files to ${MODULE_DIR}"
 mkdir -p "${MODULE_DIR}/state" "${MODULE_DIR}/log"
 install -m 0755 "${SRC_DIR}/digest.py" "${MODULE_DIR}/digest.py"
-rm -rf "${MODULE_DIR}/lib"
+rm -rf "${MODULE_DIR:?}/lib"
 cp -r "${SRC_DIR}/lib" "${MODULE_DIR}/lib"
 chmod 0755 "${MODULE_DIR}/lib"
 chmod 0644 "${MODULE_DIR}/lib/"*.py

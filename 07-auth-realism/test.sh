@@ -7,17 +7,20 @@
 # test-creds.env.example). Without that file, E2E is skipped with a warning.
 set -uo pipefail
 
-MODULE_DIR="/opt/cowrie/ops/07-auth-realism"
-USERDB="/opt/cowrie/etc/userdb.txt"
-PICKLE="/opt/cowrie/data/fs.pickle"
-LOG="/opt/cowrie/var/log/cowrie/cowrie.json"
+USERDB="${MOD07_USERDB:-/opt/cowrie/etc/userdb.txt}"
+PICKLE="${MOD07_PICKLE:-/opt/cowrie/data/fs.pickle}"
+LOG="${MOD07_LOG:-/opt/cowrie/var/log/cowrie/cowrie.json}"
 SELF_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FAIL=0
 
 pass() { echo "PASS: $1"; }
 fail() { echo "FAIL: $1" >&2; FAIL=1; }
+skip() { echo "SKIP: $1"; }
 
 echo "=== 1/5 static audit of userdb.txt ==="
+if [[ ! -f "${USERDB}" ]]; then
+    skip "userdb not found at ${USERDB} (not a honeypot host?)"
+else
 python3 - "${USERDB}" <<'PYEOF'
 import re, sys
 
@@ -63,9 +66,13 @@ if errors:
 print(f"static audit ok: {len(rules)} rules, no wildcards/trivia/empty fields")
 PYEOF
 [[ $? -eq 0 ]] && pass "static audit" || fail "static audit"
+fi
 
 echo ""
 echo "=== 2/5 UID sync: userdb users exist in fs.pickle /etc/passwd ==="
+if [[ ! -f "${USERDB}" || ! -f "${PICKLE}" ]]; then
+    skip "userdb or fs.pickle not found (not a honeypot host?)"
+else
 python3 - "${USERDB}" "${PICKLE}" <<'PYEOF'
 import pickle, sys
 
@@ -113,9 +120,13 @@ if missing:
 print(f"sync ok: {sorted(seen)} all present with home dirs")
 PYEOF
 [[ $? -eq 0 ]] && pass "UID sync vs pickle" || fail "UID sync vs pickle"
+fi
 
 echo ""
 echo "=== 3/5 regex sanity (compile + anchoring) ==="
+if [[ ! -f "${USERDB}" ]]; then
+    skip "userdb not found at ${USERDB}"
+else
 python3 - "${USERDB}" <<'PYEOF'
 import re, sys
 
@@ -146,16 +157,26 @@ if errors:
 print(f"regex sanity ok: {checked} rules compile and are anchored")
 PYEOF
 [[ $? -eq 0 ]] && pass "regex sanity" || fail "regex sanity"
+fi
 
 echo ""
 echo "=== 4/5 live E2E self-attack (container IP:2222) ==="
-CONT_IP="$(podman inspect cowrie --format '{{.NetworkSettings.IPAddress}}')"
-[[ -n "${CONT_IP}" ]] || fail "could not resolve cowrie container IP"
-echo "target: ${CONT_IP}:2222"
+E2E=1
+if ! command -v podman >/dev/null; then
+    skip "podman not available (not a honeypot host?)"
+    E2E=0
+else
+    CONT_IP="$(podman inspect cowrie --format '{{.NetworkSettings.IPAddress}}' 2>/dev/null)"
+    if [[ -z "${CONT_IP}" ]]; then
+        skip "cowrie container not running"
+        E2E=0
+    else
+        echo "target: ${CONT_IP}:2222"
+    fi
+fi
 
 CREDS_FILE="${SELF_DIR}/test-creds.env"
-E2E=1
-if [[ ! -f "${CREDS_FILE}" ]]; then
+if [[ ${E2E} -eq 1 && ! -f "${CREDS_FILE}" ]]; then
     echo "SKIP: ${CREDS_FILE} not found."
     echo "      Deployed credentials are server-only (gitignored)."
     echo "      Copy test-creds.env.example -> test-creds.env and fill them in."
@@ -187,7 +208,10 @@ check_invalid() {
 }
 
 if [[ ${E2E} -eq 1 ]]; then
-    set -a; source "${CREDS_FILE}"; set +a
+    set -a
+    # shellcheck source=/dev/null
+    source "${CREDS_FILE}"
+    set +a
     # >=3 valid (test-creds.env provides >=1 exact and >=1 regex match)
     for i in 1 2 3 4; do
         uvar="VALID${i}_USER"; pvar="VALID${i}_PASS"

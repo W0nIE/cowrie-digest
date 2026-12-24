@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import urllib.parse
 import urllib.request
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -32,7 +31,7 @@ STATE_DIR_DEFAULT = SCRIPT_DIR / "state"
 DEFAULT_KEY_PATH = "/opt/cowrie/ops/secrets/pseudo.key"
 
 sys.path.insert(0, str(SCRIPT_DIR))
-from lib.pseudo import Pseudonymizer, load_key  # noqa: E402
+from lib.pseudo import Pseudonymizer, load_key
 
 
 def pseudo_enabled(cfg: dict) -> bool:
@@ -111,7 +110,7 @@ def iter_events(log_path: Path, since: datetime, tail_bytes: int | None = None):
             if not ts_raw:
                 continue
             try:
-                ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                ts = datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))  # noqa: FURB162
             except ValueError:
                 continue
             if ts >= since:
@@ -352,7 +351,7 @@ def validate_config(cfg: dict, need_channel: bool):
 # ------------------------------------------------------------------ modes
 def run_digest(cfg: dict, do_print: bool, raw: bool = False) -> int:
     hours = int(cfg["DIGEST_HOURS"])
-    since = datetime.now(timezone.utc) - timedelta(hours=hours)
+    since = datetime.now(UTC) - timedelta(hours=hours)
     stats = collect(Path(cfg["COWRIE_LOG"]), since)
     report = build_digest(stats, hours, cfg["SENSOR_NAME"])
     masker = get_masker(cfg, required=not do_print)
@@ -374,7 +373,7 @@ ALERT_TAIL_BYTES = 10 * 1024 * 1024  # alerts: scan at most the last 10 MB
 
 
 def run_alerts(cfg: dict) -> int:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     marker = state_file(cfg, "last_alert.ts")
     since = read_ts(marker, now - timedelta(minutes=10))
     successes = []   # (src_ip, username, password)
@@ -389,8 +388,7 @@ def run_alerts(cfg: dict) -> int:
         elif eid == "cowrie.session.file_download":
             downloads.append((ev.get("src_ip", "?"), ev.get("url", "?"),
                               ev.get("shasum", "")))
-        if ev["_ts"] > latest:
-            latest = ev["_ts"]
+        latest = max(latest, ev["_ts"])
     write_ts(marker, max(latest, now))
     if not successes and not downloads:
         return 0

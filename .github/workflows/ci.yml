@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: module 01 tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: run fixture-based test suite
+        run: ./test.sh
+
+  lint:
+    name: shellcheck + python lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq shellcheck
+          git ls-files '*.sh' | xargs shellcheck -S warning
+      - name: python lint
+        run: |
+          pipx run ruff check digest.py lib/
+      - name: python syntax
+        run: |
+          python3 -m py_compile digest.py lib/pseudo.py 07-auth-realism/add_admin_user.py
+
+  module07-skip:
+    name: module 07 graceful skip (no honeypot host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: test.sh must exit 0 with skips on a machine without cowrie
+        run: MOD07_USERDB=07-auth-realism/userdb.txt.example ./07-auth-realism/test.sh
+
+  secret-scan:
+    name: leak guard (gitleaks + repo rules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      - name: repo-specific secret guard
+        run: ./scripts/secret_guard.sh
