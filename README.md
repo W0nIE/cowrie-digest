@@ -1,5 +1,7 @@
 # cowrie-digest
 
+[![ci](https://github.com/W0nIE/cowrie-digest/actions/workflows/ci.yml/badge.svg)](https://github.com/W0nIE/cowrie-digest/actions/workflows/ci.yml)
+
 🍯 Your Cowrie honeypot → 📱 your phone. Daily report at 09:00, instant
 alerts when someone gets in. Pure Python 3 stdlib — zero dependencies.
 Delivers via **ntfy.sh** or **Telegram**.
@@ -77,6 +79,39 @@ One file: `/opt/cowrie/ops/01-digest/config.env` (mode 0600).
 ./test.sh           # offline test on a fake attack log — no Cowrie needed
 sudo ./uninstall.sh # removes cron + module, touches nothing else
 ```
+
+## Modules in this repo
+
+**Why:** the honeypot grew beyond one script — each module is self-contained
+(own install/uninstall/test), pick what you need.
+
+| Module | Where | What it does |
+|--------|-------|--------------|
+| **01 digest** | repo root | Daily report + instant alerts (this README) |
+| **07 auth-realism** | [07-auth-realism/](07-auth-realism/) | Realistic Weak-Enterprise Cowrie auth — filters Mirai noise, keeps targeted attackers |
+
+Task board (what's next): [project «cowrie-digest — Tasks»](https://github.com/users/W0nIE/projects/2).
+
+## Repo layout
+
+```
+digest.py, install.sh, test.sh …   # module 01 (digest) — lives at root
+lib/pseudo.py                      # IP pseudonymization (HMAC) shared by modules
+07-auth-realism/                   # module 07 (realistic auth)
+scripts/secret_guard.sh            # CI: blocks credential/key/IP leaks in PRs
+docs/                              # guides (see below)
+tests/fixtures/                    # fake attack log for offline tests
+.github/workflows/ci.yml           # CI: tests + lint + leak guard on every push/PR
+```
+
+## Privacy & compliance
+
+**Why:** attacker IPs are personal data (GDPR / 152-ФЗ). Our rule: **raw data
+never leaves your server** — only pseudonyms (`ip-9f4a2c81e7b3`) and file
+hashes go out.
+
+- [docs/PII-PROCESSING.md](docs/PII-PROCESSING.md) — plain-language policy + data-flow diagram
+- [docs/PSEUDONYMIZATION.md](docs/PSEUDONYMIZATION.md) — how the HMAC layer works, key rotation, reverse lookup
 
 ## License
 
